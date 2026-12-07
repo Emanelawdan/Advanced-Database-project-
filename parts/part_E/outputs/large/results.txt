@@ -1,0 +1,78 @@
+﻿EXPLAIN ANALYZE SELECT * FROM cup_matches, played_in WHERE cup_matches.mid = played_in.mid;
+                                                                QUERY PLAN                                                                 
+-------------------------------------------------------------------------------------------------------------------------------------------
+ Hash Join  (cost=553669.74..5263186.85 rows=150000000 width=47) (actual time=10817.531..292917.515 rows=150000000.00 loops=1)
+   Hash Cond: (played_in.mid = cup_matches.mid)
+   Buffers: shared hit=15630 read=1053422, temp read=892001 written=892001
+   ->  Seq Scan on played_in  (cost=0.00..2455415.00 rows=150000000 width=21) (actual time=0.567..29481.271 rows=150000000.00 loops=1)
+         Buffers: shared hit=15630 read=939785
+   ->  Hash  (cost=263634.66..263634.66 rows=14999766 width=26) (actual time=10762.111..10762.114 rows=15000000.00 loops=1)
+         Buckets: 131072  Batches: 256  Memory Usage: 4512kB
+         Buffers: shared read=113637, temp written=89216
+         ->  Seq Scan on cup_matches  (cost=0.00..263634.66 rows=14999766 width=26) (actual time=0.277..3262.630 rows=15000000.00 loops=1)
+               Buffers: shared read=113637
+ Planning:
+   Buffers: shared hit=239
+ Planning Time: 25.693 ms
+ Execution Time: 309022.364 ms
+(14 rows)
+
+SET enable_hashjoin = off;
+SET
+EXPLAIN ANALYZE SELECT * FROM cup_matches, played_in WHERE cup_matches.mid = played_in.mid;
+                                                                       QUERY PLAN                                                                        
+---------------------------------------------------------------------------------------------------------------------------------------------------------
+ Gather  (cost=16288830.98..32301303.67 rows=150000000 width=47) (actual time=84238.202..195937.155 rows=150000000.00 loops=1)
+   Workers Planned: 2
+   Workers Launched: 2
+   Buffers: shared hit=42589 read=1253670, temp read=2514786 written=2518008
+   ->  Merge Join  (cost=16287830.98..17300303.67 rows=62500000 width=47) (actual time=84119.634..132335.846 rows=50000000.00 loops=3)
+         Merge Cond: (played_in.mid = cup_matches.mid)
+         Buffers: shared hit=42589 read=1253670, temp read=2514786 written=2518008
+         ->  Sort  (cost=13518553.27..13674803.27 rows=62500000 width=21) (actual time=65468.540..79294.009 rows=50000000.00 loops=3)
+               Sort Key: played_in.mid
+               Sort Method: external merge  Disk: 1678936kB
+               Buffers: shared hit=15477 read=939946, temp read=1871022 written=1873422
+               Worker 0:  Sort Method: external merge  Disk: 1654328kB
+               Worker 1:  Sort Method: external merge  Disk: 1656208kB
+               ->  Parallel Seq Scan on played_in  (cost=0.00..1580415.00 rows=62500000 width=21) (actual time=1.585..6957.941 rows=50000000.00 loops=3)
+                     Buffers: shared hit=15469 read=939946
+         ->  Sort  (cost=2769255.52..2806754.93 rows=14999766 width=26) (actual time=18651.077..23118.431 rows=15000000.00 loops=3)
+               Sort Key: cup_matches.mid
+               Sort Method: external merge  Disk: 572288kB
+               Buffers: shared hit=27112 read=313724, temp read=643764 written=644586
+               Worker 0:  Sort Method: external merge  Disk: 572288kB
+               Worker 1:  Sort Method: external merge  Disk: 572288kB
+               ->  Seq Scan on cup_matches  (cost=0.00..263634.66 rows=14999766 width=26) (actual time=1.723..2335.524 rows=15000000.00 loops=3)
+                     Buffers: shared hit=27112 read=313724
+ Planning:
+   Buffers: shared hit=18
+ Planning Time: 0.235 ms
+ Execution Time: 212128.070 ms
+(27 rows)
+
+SET enable_mergejoin = off;
+SET
+SET statement_timeout = '60min';
+SET
+EXPLAIN ANALYZE SELECT * FROM cup_matches, played_in WHERE cup_matches.mid = played_in.mid;
+                                                                     QUERY PLAN                                                                     
+----------------------------------------------------------------------------------------------------------------------------------------------------
+ Gather  (cost=1000.57..127553584.18 rows=150000000 width=47) (actual time=17.689..280167.787 rows=150000000.00 loops=1)
+   Workers Planned: 2
+   Workers Launched: 2
+   Buffers: shared hit=208237521 read=1876118 written=1
+   ->  Nested Loop  (cost=0.57..112552584.18 rows=62500000 width=47) (actual time=8.899..247242.181 rows=50000000.00 loops=3)
+         Buffers: shared hit=208237521 read=1876118 written=1
+         ->  Parallel Seq Scan on cup_matches  (cost=0.00..176136.02 rows=6249902 width=26) (actual time=1.756..1877.129 rows=5000000.00 loops=3)
+               Buffers: shared hit=96 read=113541
+         ->  Index Scan using played_in_pkey on played_in  (cost=0.57..17.88 rows=10 width=21) (actual time=0.032..0.044 rows=10.00 loops=15000000)
+               Index Cond: (mid = cup_matches.mid)
+               Index Searches: 15000000
+               Buffers: shared hit=208237425 read=1762577 written=1
+ Planning Time: 0.162 ms
+ Execution Time: 297248.360 ms
+(14 rows)
+
+RESET ALL;
+RESET

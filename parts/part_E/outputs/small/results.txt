@@ -1,0 +1,65 @@
+﻿EXPLAIN ANALYZE SELECT * FROM cup_matches, played_in WHERE cup_matches.mid = played_in.mid;
+                                                         QUERY PLAN                                                         
+----------------------------------------------------------------------------------------------------------------------------
+ Hash Join  (cost=81.30..1201.91 rows=58960 width=47) (actual time=3.271..50.619 rows=58960.00 loops=1)
+   Hash Cond: (played_in.mid = cup_matches.mid)
+   Buffers: shared hit=397
+   ->  Seq Scan on played_in  (cost=0.00..965.60 rows=58960 width=21) (actual time=0.038..9.000 rows=58960.00 loops=1)
+         Buffers: shared hit=376
+   ->  Hash  (cost=47.80..47.80 rows=2680 width=26) (actual time=3.180..3.183 rows=2680.00 loops=1)
+         Buckets: 4096  Batches: 1  Memory Usage: 192kB
+         Buffers: shared hit=21
+         ->  Seq Scan on cup_matches  (cost=0.00..47.80 rows=2680 width=26) (actual time=0.018..0.371 rows=2680.00 loops=1)
+               Buffers: shared hit=21
+ Planning:
+   Buffers: shared hit=233
+ Planning Time: 11.221 ms
+ Execution Time: 56.589 ms
+(14 rows)
+
+SET enable_hashjoin = off;
+SET
+EXPLAIN ANALYZE SELECT * FROM cup_matches, played_in WHERE cup_matches.mid = played_in.mid;
+                                                                   QUERY PLAN                                                                    
+-------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.29..3242.47 rows=58960 width=47) (actual time=0.119..64.532 rows=58960.00 loops=1)
+   Buffers: shared hit=8416
+   ->  Seq Scan on played_in  (cost=0.00..965.60 rows=58960 width=21) (actual time=0.011..6.351 rows=58960.00 loops=1)
+         Buffers: shared hit=376
+   ->  Memoize  (cost=0.29..0.31 rows=1 width=26) (actual time=0.000..0.000 rows=1.00 loops=58960)
+         Cache Key: played_in.mid
+         Cache Mode: logical
+         Hits: 56280  Misses: 2680  Evictions: 0  Overflows: 0  Memory Usage: 338kB
+         Buffers: shared hit=8040
+         ->  Index Scan using cup_matches_pkey on cup_matches  (cost=0.28..0.30 rows=1 width=26) (actual time=0.002..0.002 rows=1.00 loops=2680)
+               Index Cond: (mid = played_in.mid)
+               Index Searches: 2680
+               Buffers: shared hit=8040
+ Planning:
+   Buffers: shared hit=12
+ Planning Time: 0.294 ms
+ Execution Time: 69.789 ms
+(17 rows)
+
+SET enable_nestloop = off;
+SET
+EXPLAIN ANALYZE SELECT * FROM cup_matches, played_in WHERE cup_matches.mid = played_in.mid;
+                                                                   QUERY PLAN                                                                   
+------------------------------------------------------------------------------------------------------------------------------------------------
+ Merge Join  (cost=0.57..4399.44 rows=58960 width=47) (actual time=0.020..82.345 rows=58960.00 loops=1)
+   Merge Cond: (cup_matches.mid = played_in.mid)
+   Buffers: shared hit=59280
+   ->  Index Scan using cup_matches_pkey on cup_matches  (cost=0.28..104.48 rows=2680 width=26) (actual time=0.008..1.234 rows=2680.00 loops=1)
+         Index Searches: 1
+         Buffers: shared hit=30
+   ->  Index Scan using played_in_pkey on played_in  (cost=0.29..3551.26 rows=58960 width=21) (actual time=0.005..52.404 rows=58960.00 loops=1)
+         Index Searches: 1
+         Buffers: shared hit=59250
+ Planning:
+   Buffers: shared hit=12
+ Planning Time: 0.242 ms
+ Execution Time: 88.914 ms
+(13 rows)
+
+RESET ALL;
+RESET
