@@ -11,14 +11,14 @@ ANALYZE
 
    relname   | relpages | reltuples 
 -------------+----------+-----------
- cup_matches |   113637 |  15000084
- played_in   |   114650 |  18000050
+ cup_matches |   113637 |  14999766
+ played_in   |   955415 | 150000160
 (2 rows)
 
   tablename  | attname | n_distinct | correlation 
 -------------+---------+------------+-------------
- cup_matches | year    |         27 | 0.026460638
- played_in   | year    |         27 |  0.04444294
+ cup_matches | year    |         27 | 0.028555838
+ played_in   | year    |         27 | 0.041644793
 (2 rows)
 
  work_mem 
@@ -27,13 +27,13 @@ ANALYZE
 (1 row)
 
 === D.Q1  (no index on year) ===
-                                    QUERY PLAN                                    
-----------------------------------------------------------------------------------
- Hash Join  (cost=10000625829.35..123298382353.65 rows=10014212729956 width=46)
+                                     QUERY PLAN                                     
+------------------------------------------------------------------------------------
+ Hash Join  (cost=10005209326.60..953144578803.19 rows=83326458591027 width=46)
    Hash Cond: (cup_matches.year = played_in.year)
-   ->  Seq Scan on cup_matches  (cost=0.00..263637.84 rows=15000084 width=25)
-   ->  Hash  (cost=294984.60..294984.60 rows=18020460 width=21)
-         ->  Seq Scan on played_in  (cost=0.00..294984.60 rows=18020460 width=21)
+   ->  Seq Scan on cup_matches  (cost=0.00..263634.66 rows=14999766 width=25)
+   ->  Hash  (cost=2455416.60..2455416.60 rows=150000160 width=21)
+         ->  Seq Scan on played_in  (cost=0.00..2455416.60 rows=150000160 width=21)
 (5 rows)
 
 === D.Q2  (index on cup_matches.year) ===
@@ -41,9 +41,9 @@ CREATE INDEX
 ANALYZE
                                      QUERY PLAN                                     
 ------------------------------------------------------------------------------------
- Hash Join  (cost=10000553678.89..129361960455.79 rows=10557367521913 width=47)
+ Hash Join  (cost=10000553678.89..953112309645.56 rows=83332513559307 width=47)
    Hash Cond: (played_in.year = cup_matches.year)
-   ->  Seq Scan on played_in  (cost=0.00..311021.40 rows=19000140 width=21)
+   ->  Seq Scan on played_in  (cost=0.00..2455416.60 rows=150000160 width=21)
    ->  Hash  (cost=263637.84..263637.84 rows=15000084 width=26)
          ->  Seq Scan on cup_matches  (cost=0.00..263637.84 rows=15000084 width=26)
 (5 rows)
@@ -51,26 +51,30 @@ ANALYZE
 --- D.Q3 evidence: cost of the plans that WOULD use the index (forced) ---
 SET
 SET
-                                                QUERY PLAN                                                 
------------------------------------------------------------------------------------------------------------
- Merge Join  (cost=3387394.90..158364715044.47 rows=10557367521913 width=47)
+                                                 QUERY PLAN                                                  
+-------------------------------------------------------------------------------------------------------------
+ Merge Join  (cost=32054264.36..1250051394990.08 rows=83332513559307 width=47)
    Merge Cond: (cup_matches.year = played_in.year)
-   ->  Index Scan using idx_cup_matches_year on cup_matches  (cost=0.43..729820.75 rows=15000084 width=26)
-   ->  Materialize  (cost=3387394.46..3482395.16 rows=19000140 width=21)
-         ->  Sort  (cost=3387394.46..3434894.81 rows=19000140 width=21)
+   ->  Index Scan using idx_cup_matches_year on cup_matches  (cost=0.43..31224835.94 rows=15000084 width=26)
+   ->  Materialize  (cost=32054263.93..32804264.73 rows=150000160 width=21)
+         ->  Sort  (cost=32054263.93..32429264.33 rows=150000160 width=21)
                Sort Key: played_in.year
-               ->  Seq Scan on played_in  (cost=0.00..311021.40 rows=19000140 width=21)
+               ->  Seq Scan on played_in  (cost=0.00..2455416.60 rows=150000160 width=21)
 (7 rows)
 
 RESET
 SET
                                               QUERY PLAN                                               
 -------------------------------------------------------------------------------------------------------
- Nested Loop  (cost=0.43..290290797800.45 rows=10557367521913 width=47)
-   ->  Seq Scan on played_in  (cost=0.00..311021.40 rows=19000140 width=21)
-   ->  Index Scan using idx_cup_matches_year on cup_matches  (cost=0.43..9722.74 rows=555559 width=26)
-         Index Cond: (year = played_in.year)
-(4 rows)
+ Gather  (cost=6276.81..24577379235727.93 rows=83332513559307 width=47)
+   Workers Planned: 2
+   ->  Nested Loop  (cost=5276.81..16244127878797.23 rows=34721880649711 width=47)
+         ->  Parallel Seq Scan on played_in  (cost=0.00..1580415.67 rows=62500067 width=21)
+         ->  Bitmap Heap Scan on cup_matches  (cost=5276.81..254350.15 rows=555559 width=26)
+               Recheck Cond: (year = played_in.year)
+               ->  Bitmap Index Scan on idx_cup_matches_year  (cost=0.00..5137.92 rows=555559 width=0)
+                     Index Cond: (year = played_in.year)
+(8 rows)
 
 RESET
 RESET
@@ -87,9 +91,9 @@ ANALYZE
 
                                      QUERY PLAN                                     
 ------------------------------------------------------------------------------------
- Hash Join  (cost=10000553678.89..129635775669.18 rows=10581303829889 width=47)
+ Hash Join  (cost=10000553678.89..953015052726.95 rows=83322787867446 width=47)
    Hash Cond: (played_in.year = cup_matches.year)
-   ->  Seq Scan on played_in  (cost=0.00..311802.17 rows=19047617 width=21)
+   ->  Seq Scan on played_in  (cost=0.00..2455416.60 rows=150000160 width=21)
    ->  Hash  (cost=263637.84..263637.84 rows=15000084 width=26)
          ->  Seq Scan on cup_matches  (cost=0.00..263637.84 rows=15000084 width=26)
 (5 rows)
@@ -97,30 +101,34 @@ ANALYZE
 --- D.Q5 evidence: forced alternatives with both indexes ---
 SET
 SET
-                                                 QUERY PLAN                                                  
--------------------------------------------------------------------------------------------------------------
- Merge Join  (cost=0.87..158723776379.77 rows=10581478262702 width=47)
+                                                   QUERY PLAN                                                    
+-----------------------------------------------------------------------------------------------------------------
+ Merge Join  (cost=1.01..1250212453406.31 rows=83322787867446 width=47)
    Merge Cond: (cup_matches.year = played_in.year)
-   ->  Index Scan using idx_cup_matches_year on cup_matches  (cost=0.43..729820.75 rows=15000084 width=26)
-   ->  Materialize  (cost=0.44..882738.11 rows=19047931 width=21)
-         ->  Index Scan using idx_played_in_year on played_in  (cost=0.44..835118.28 rows=19047931 width=21)
+   ->  Index Scan using idx_cup_matches_year on cup_matches  (cost=0.43..31224835.94 rows=15000084 width=26)
+   ->  Materialize  (cost=0.57..339748058.87 rows=150000160 width=21)
+         ->  Index Scan using idx_played_in_year on played_in  (cost=0.57..339373058.47 rows=150000160 width=21)
 (5 rows)
 
 RESET
 SET
-                                             QUERY PLAN                                             
-----------------------------------------------------------------------------------------------------
- Nested Loop  (cost=0.44..291021568220.94 rows=10581565479108 width=47)
-   ->  Seq Scan on cup_matches  (cost=0.00..263637.84 rows=15000084 width=26)
-   ->  Index Scan using idx_played_in_year on played_in  (cost=0.44..12346.46 rows=705485 width=21)
-         Index Cond: (year = cup_matches.year)
-(4 rows)
+                                              QUERY PLAN                                               
+-------------------------------------------------------------------------------------------------------
+ Gather  (cost=6276.81..24576406666541.83 rows=83322787867446 width=47)
+   Workers Planned: 2
+   ->  Nested Loop  (cost=5276.81..16244127878797.23 rows=34717828278102 width=47)
+         ->  Parallel Seq Scan on played_in  (cost=0.00..1580415.67 rows=62500067 width=21)
+         ->  Bitmap Heap Scan on cup_matches  (cost=5276.81..254350.15 rows=555559 width=26)
+               Recheck Cond: (year = played_in.year)
+               ->  Bitmap Index Scan on idx_cup_matches_year  (cost=0.00..5137.92 rows=555559 width=0)
+                     Index Cond: (year = played_in.year)
+(8 rows)
 
 RESET
 RESET
  join_result_rows 
 ------------------
-   10555555555600
+   83333333333400
 (1 row)
 
 DROP INDEX
