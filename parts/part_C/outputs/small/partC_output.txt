@@ -1,0 +1,135 @@
+SET
+DROP INDEX
+DROP INDEX
+ANALYZE
+--- indexes on cup_matches before Part C ---
+    indexname     |                                   indexdef                                   
+------------------+------------------------------------------------------------------------------
+ cup_matches_pkey | CREATE UNIQUE INDEX cup_matches_pkey ON public.cup_matches USING btree (mid)
+(1 row)
+
+   relname   | relpages | reltuples 
+-------------+----------+-----------
+ cup_matches |       21 |      2680
+(1 row)
+
+ seq_page_cost | random_page_cost | cpu_tuple_cost | cpu_operator_cost 
+---------------+------------------+----------------+-------------------
+ 1             | 4                | 0.01           | 0.0025
+(1 row)
+
+=== C.Q1 / C.Q2  (no index) ===
+                          QUERY PLAN                           
+---------------------------------------------------------------
+ Seq Scan on cup_matches  (cost=0.00..61.20 rows=893 width=26)
+   Filter: ((rating * '3'::numeric) > '20'::numeric)
+(2 rows)
+
+                                                  QUERY PLAN                                                  
+--------------------------------------------------------------------------------------------------------------
+ Seq Scan on cup_matches  (cost=0.00..61.20 rows=893 width=26) (actual time=0.033..0.521 rows=901.00 loops=1)
+   Filter: ((rating * '3'::numeric) > '20'::numeric)
+   Rows Removed by Filter: 1779
+   Buffers: shared hit=21
+ Planning Time: 0.064 ms
+ Execution Time: 0.567 ms
+(6 rows)
+
+=== C.Q3 / C.Q4  (B-tree index on rating) ===
+CREATE INDEX
+ANALYZE
+       indexname        |                                    indexdef                                    
+------------------------+--------------------------------------------------------------------------------
+ cup_matches_pkey       | CREATE UNIQUE INDEX cup_matches_pkey ON public.cup_matches USING btree (mid)
+ idx_cup_matches_rating | CREATE INDEX idx_cup_matches_rating ON public.cup_matches USING btree (rating)
+(2 rows)
+
+                          QUERY PLAN                           
+---------------------------------------------------------------
+ Seq Scan on cup_matches  (cost=0.00..61.20 rows=893 width=26)
+   Filter: ((rating * '3'::numeric) > '20'::numeric)
+(2 rows)
+
+                                                  QUERY PLAN                                                  
+--------------------------------------------------------------------------------------------------------------
+ Seq Scan on cup_matches  (cost=0.00..61.20 rows=893 width=26) (actual time=0.009..0.325 rows=901.00 loops=1)
+   Filter: ((rating * '3'::numeric) > '20'::numeric)
+   Rows Removed by Filter: 1779
+   Buffers: shared hit=21
+ Planning Time: 0.032 ms
+ Execution Time: 0.354 ms
+(6 rows)
+
+=== C.Q5 evidence 1: even with seq scan disabled the index is NOT usable for rating*3 ===
+SET
+                          QUERY PLAN                           
+---------------------------------------------------------------
+ Seq Scan on cup_matches  (cost=0.00..61.20 rows=893 width=26)
+   Disabled: true
+   Filter: ((rating * '3'::numeric) > '20'::numeric)
+(3 rows)
+
+RESET
+=== C.Q5 evidence 2: same condition rewritten so the column is alone (rating > 20/3) ===
+                                       QUERY PLAN                                       
+----------------------------------------------------------------------------------------
+ Bitmap Heap Scan on cup_matches  (cost=19.16..51.26 rows=888 width=26)
+   Recheck Cond: (rating > 6.6666666666666667)
+   ->  Bitmap Index Scan on idx_cup_matches_rating  (cost=0.00..18.94 rows=888 width=0)
+         Index Cond: (rating > 6.6666666666666667)
+(4 rows)
+
+--- forcing the index for the rewritten query, to compare its cost ---
+SET
+                                       QUERY PLAN                                       
+----------------------------------------------------------------------------------------
+ Bitmap Heap Scan on cup_matches  (cost=19.16..51.26 rows=888 width=26)
+   Recheck Cond: (rating > 6.6666666666666667)
+   ->  Bitmap Index Scan on idx_cup_matches_rating  (cost=0.00..18.94 rows=888 width=0)
+         Index Cond: (rating > 6.6666666666666667)
+(4 rows)
+
+RESET
+=== C.Q5 evidence 3: a selective version of the rewritten query (index is chosen) ===
+                                      QUERY PLAN                                      
+--------------------------------------------------------------------------------------
+ Bitmap Heap Scan on cup_matches  (cost=4.38..23.84 rows=13 width=26)
+   Recheck Cond: (rating > 9.9)
+   ->  Bitmap Index Scan on idx_cup_matches_rating  (cost=0.00..4.38 rows=13 width=0)
+         Index Cond: (rating > 9.9)
+(4 rows)
+
+=== C.Q5 evidence 4: expression index on (rating*3) matches the original predicate ===
+CREATE INDEX
+ANALYZE
+                                        QUERY PLAN                                         
+-------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on cup_matches  (cost=19.16..53.48 rows=888 width=26)
+   Recheck Cond: ((rating * '3'::numeric) > '20'::numeric)
+   ->  Bitmap Index Scan on idx_cup_matches_rating_x3  (cost=0.00..18.94 rows=888 width=0)
+         Index Cond: ((rating * '3'::numeric) > '20'::numeric)
+(4 rows)
+
+SET
+                                        QUERY PLAN                                         
+-------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on cup_matches  (cost=19.16..53.48 rows=888 width=26)
+   Recheck Cond: ((rating * '3'::numeric) > '20'::numeric)
+   ->  Bitmap Index Scan on idx_cup_matches_rating_x3  (cost=0.00..18.94 rows=888 width=0)
+         Index Cond: ((rating * '3'::numeric) > '20'::numeric)
+(4 rows)
+
+RESET
+ rows_returned | total_rows | pct  
+---------------+------------+------
+           901 |       2680 | 33.6
+(1 row)
+
+DROP INDEX
+DROP INDEX
+ANALYZE
+    indexname     |                                   indexdef                                   
+------------------+------------------------------------------------------------------------------
+ cup_matches_pkey | CREATE UNIQUE INDEX cup_matches_pkey ON public.cup_matches USING btree (mid)
+(1 row)
+

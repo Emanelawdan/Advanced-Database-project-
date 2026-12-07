@@ -1,0 +1,184 @@
+SET
+DROP INDEX
+DROP INDEX
+ANALYZE
+ANALYZE
+  tablename  |    indexname     |                                    indexdef                                    
+-------------+------------------+--------------------------------------------------------------------------------
+ cup_matches | cup_matches_pkey | CREATE UNIQUE INDEX cup_matches_pkey ON public.cup_matches USING btree (mid)
+ played_in   | played_in_pkey   | CREATE UNIQUE INDEX played_in_pkey ON public.played_in USING btree (mid, name)
+(2 rows)
+
+   relname   | relpages | reltuples 
+-------------+----------+-----------
+ cup_matches |       21 |      2680
+ played_in   |      376 |     58960
+(2 rows)
+
+  tablename  | attname | n_distinct | correlation 
+-------------+---------+------------+-------------
+ cup_matches | year    |         27 | 0.041273214
+ played_in   | year    |         27 | 0.040368047
+(2 rows)
+
+ work_mem 
+----------
+ 4MB
+(1 row)
+
+=== D.Q1  (no index on year) ===
+                                 QUERY PLAN                                 
+----------------------------------------------------------------------------
+ Hash Join  (cost=81.30..67090.49 rows=5852619 width=47)
+   Hash Cond: (played_in.year = cup_matches.year)
+   ->  Seq Scan on played_in  (cost=0.00..965.60 rows=58960 width=21)
+   ->  Hash  (cost=47.80..47.80 rows=2680 width=26)
+         ->  Seq Scan on cup_matches  (cost=0.00..47.80 rows=2680 width=26)
+(5 rows)
+
+                                                         QUERY PLAN                                                         
+----------------------------------------------------------------------------------------------------------------------------
+ Hash Join  (cost=81.30..67090.49 rows=5852619 width=47) (actual time=0.889..1345.283 rows=5852440.00 loops=1)
+   Hash Cond: (played_in.year = cup_matches.year)
+   Buffers: shared hit=397
+   ->  Seq Scan on played_in  (cost=0.00..965.60 rows=58960 width=21) (actual time=0.057..8.959 rows=58960.00 loops=1)
+         Buffers: shared hit=376
+   ->  Hash  (cost=47.80..47.80 rows=2680 width=26) (actual time=0.805..0.807 rows=2680.00 loops=1)
+         Buckets: 4096  Batches: 1  Memory Usage: 192kB
+         Buffers: shared hit=21
+         ->  Seq Scan on cup_matches  (cost=0.00..47.80 rows=2680 width=26) (actual time=0.006..0.324 rows=2680.00 loops=1)
+               Buffers: shared hit=21
+ Planning Time: 0.161 ms
+ Execution Time: 1714.840 ms
+(12 rows)
+
+=== D.Q2  (index on cup_matches.year) ===
+CREATE INDEX
+ANALYZE
+                                 QUERY PLAN                                 
+----------------------------------------------------------------------------
+ Hash Join  (cost=81.30..67090.49 rows=5852619 width=47)
+   Hash Cond: (played_in.year = cup_matches.year)
+   ->  Seq Scan on played_in  (cost=0.00..965.60 rows=58960 width=21)
+   ->  Hash  (cost=47.80..47.80 rows=2680 width=26)
+         ->  Seq Scan on cup_matches  (cost=0.00..47.80 rows=2680 width=26)
+(5 rows)
+
+                                                         QUERY PLAN                                                         
+----------------------------------------------------------------------------------------------------------------------------
+ Hash Join  (cost=81.30..67090.49 rows=5852619 width=47) (actual time=0.462..1752.163 rows=5852440.00 loops=1)
+   Hash Cond: (played_in.year = cup_matches.year)
+   Buffers: shared hit=397
+   ->  Seq Scan on played_in  (cost=0.00..965.60 rows=58960 width=21) (actual time=0.011..11.038 rows=58960.00 loops=1)
+         Buffers: shared hit=376
+   ->  Hash  (cost=47.80..47.80 rows=2680 width=26) (actual time=0.435..0.439 rows=2680.00 loops=1)
+         Buckets: 4096  Batches: 1  Memory Usage: 192kB
+         Buffers: shared hit=21
+         ->  Seq Scan on cup_matches  (cost=0.00..47.80 rows=2680 width=26) (actual time=0.005..0.140 rows=2680.00 loops=1)
+               Buffers: shared hit=21
+ Planning Time: 0.105 ms
+ Execution Time: 2249.246 ms
+(12 rows)
+
+--- D.Q3 evidence: cost of the plans that WOULD use the index (forced) ---
+SET
+SET
+                                             QUERY PLAN                                             
+----------------------------------------------------------------------------------------------------
+ Merge Join  (cost=5637.71..93573.79 rows=5852619 width=47)
+   Merge Cond: (cup_matches.year = played_in.year)
+   ->  Index Scan using idx_cup_matches_year on cup_matches  (cost=0.28..140.38 rows=2680 width=26)
+   ->  Sort  (cost=5637.43..5784.83 rows=58960 width=21)
+         Sort Key: played_in.year
+         ->  Seq Scan on played_in  (cost=0.00..965.60 rows=58960 width=21)
+(6 rows)
+
+RESET
+SET
+                                              QUERY PLAN                                              
+------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.29..74721.75 rows=5852619 width=47)
+   ->  Seq Scan on played_in  (cost=0.00..965.60 rows=58960 width=21)
+   ->  Memoize  (cost=0.29..2.02 rows=99 width=26)
+         Cache Key: played_in.year
+         Cache Mode: logical
+         Estimates: capacity=27 distinct keys=27 lookups=58960 hit percent=99.95%
+         ->  Index Scan using idx_cup_matches_year on cup_matches  (cost=0.28..2.01 rows=99 width=26)
+               Index Cond: (year = played_in.year)
+(8 rows)
+
+RESET
+RESET
+=== D.Q4  (indexes on cup_matches.year AND played_in.year) ===
+CREATE INDEX
+ANALYZE
+  tablename  |      indexname       |                                    indexdef                                    
+-------------+----------------------+--------------------------------------------------------------------------------
+ cup_matches | cup_matches_pkey     | CREATE UNIQUE INDEX cup_matches_pkey ON public.cup_matches USING btree (mid)
+ cup_matches | idx_cup_matches_year | CREATE INDEX idx_cup_matches_year ON public.cup_matches USING btree (year)
+ played_in   | idx_played_in_year   | CREATE INDEX idx_played_in_year ON public.played_in USING btree (year)
+ played_in   | played_in_pkey       | CREATE UNIQUE INDEX played_in_pkey ON public.played_in USING btree (mid, name)
+(4 rows)
+
+                                 QUERY PLAN                                 
+----------------------------------------------------------------------------
+ Hash Join  (cost=81.30..67089.14 rows=5852484 width=47)
+   Hash Cond: (played_in.year = cup_matches.year)
+   ->  Seq Scan on played_in  (cost=0.00..965.60 rows=58960 width=21)
+   ->  Hash  (cost=47.80..47.80 rows=2680 width=26)
+         ->  Seq Scan on cup_matches  (cost=0.00..47.80 rows=2680 width=26)
+(5 rows)
+
+                                                         QUERY PLAN                                                         
+----------------------------------------------------------------------------------------------------------------------------
+ Hash Join  (cost=81.30..67089.14 rows=5852484 width=47) (actual time=0.729..2507.104 rows=5852440.00 loops=1)
+   Hash Cond: (played_in.year = cup_matches.year)
+   Buffers: shared hit=397
+   ->  Seq Scan on played_in  (cost=0.00..965.60 rows=58960 width=21) (actual time=0.013..14.249 rows=58960.00 loops=1)
+         Buffers: shared hit=376
+   ->  Hash  (cost=47.80..47.80 rows=2680 width=26) (actual time=0.708..0.710 rows=2680.00 loops=1)
+         Buckets: 4096  Batches: 1  Memory Usage: 192kB
+         Buffers: shared hit=21
+         ->  Seq Scan on cup_matches  (cost=0.00..47.80 rows=2680 width=26) (actual time=0.007..0.247 rows=2680.00 loops=1)
+               Buffers: shared hit=21
+ Planning Time: 0.184 ms
+ Execution Time: 3232.717 ms
+(12 rows)
+
+--- D.Q5 evidence: forced alternatives with both indexes ---
+SET
+SET
+                                               QUERY PLAN                                               
+--------------------------------------------------------------------------------------------------------
+ Merge Join  (cost=0.57..90529.36 rows=5852484 width=47)
+   Merge Cond: (cup_matches.year = played_in.year)
+   ->  Index Scan using idx_cup_matches_year on cup_matches  (cost=0.28..140.38 rows=2680 width=26)
+   ->  Materialize  (cost=0.29..2742.42 rows=58960 width=21)
+         ->  Index Scan using idx_played_in_year on played_in  (cost=0.29..2595.02 rows=58960 width=21)
+(5 rows)
+
+RESET
+SET
+                                              QUERY PLAN                                              
+------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.29..74721.75 rows=5852484 width=47)
+   ->  Seq Scan on played_in  (cost=0.00..965.60 rows=58960 width=21)
+   ->  Memoize  (cost=0.29..2.02 rows=99 width=26)
+         Cache Key: played_in.year
+         Cache Mode: logical
+         Estimates: capacity=27 distinct keys=27 lookups=58960 hit percent=99.95%
+         ->  Index Scan using idx_cup_matches_year on cup_matches  (cost=0.28..2.01 rows=99 width=26)
+               Index Cond: (year = played_in.year)
+(8 rows)
+
+RESET
+RESET
+ join_result_rows 
+------------------
+          5852440
+(1 row)
+
+DROP INDEX
+DROP INDEX
+ANALYZE
+ANALYZE
