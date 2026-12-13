@@ -1,0 +1,18 @@
+
+QUERY PLAN
+
+Seq Scan on played_in (cost=0.00 .. 1113.00 rows=128 width=21)
+(actual time=0.026 .. 20.367 rows=118 loops=1)
+
+Filter: ((name)::text ~~ '%pele%'::text)
+
+Rows Removed by Filter: 58842
+
+Buffers: shared hit=376
+
+Planning:
+Buffers: shared hit=15
+
+Planning Time: 0.247 ms
+
+Execution Time: 20.447 ms
