@@ -1,0 +1,15 @@
+
+QUERY PLAN
+
+Seq Scan on played_in (cost=0.00 .. 1113.00 rows=5318 width=21)
+(actual time=0.019 .. 3.957 rows=5360 loops=1)
+
+Filter: ("position" = 1)
+
+Rows Removed by Filter: 53600
+
+Buffers: shared hit=376
+
+Planning Time: 0.098 ms
+
+Execution Time: 4.174 ms
