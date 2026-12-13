@@ -1,0 +1,24 @@
+
+QUERY PLAN
+
+Bitmap Heap Scan on played_in (cost=61.74 .. 504.59 rows=5348 width=21)
+(actual time=0.321 .. 1.031 rows=5360 loops=1)
+
+Recheck Cond: ("position" = 1)
+
+Heap Blocks: exact=36
+
+Buffers: shared hit=36 read=6
+
+Bitmap Index Scan on idx_pos (cost=0.00 .. 60.40 rows=5348 width=0)
+(actual time=0.287 .. 0.288 rows=5360 loops=1)
+
+Index Cond: ("position" = 1)
+
+Index Searches: 1
+
+Buffers: shared read=6
+
+Planning Time: 0.366 ms
+
+Execution Time: 1.400 ms
