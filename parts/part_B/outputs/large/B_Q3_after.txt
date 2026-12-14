@@ -1,0 +1,24 @@
+QUERY PLAN
+
+Gather (cost=1000.00 .. 1752665.83 rows=150000 width=21) (actual time=29.824 .. 5118.270 rows=250000.00 loops=1)
+
+Workers Planned: 2
+
+Workers Launched: 2
+
+Buffers: shared hit=1870 read=953545
+
+-> Parallel Seq Scan on played_in (cost=0.00 .. 1736665.83 rows=62500 width=21) (actual time=3296.765 .. 5025.856 rows=83333.33 loops=3)
+
+Filter: ((name)::text ~~ '%pele%'::text)
+
+Rows Removed by Filter: 49916667
+
+Buffers: shared hit=1870 read=953545
+
+Planning:
+  Buffers: shared hit=30 read=1 dirtied=2
+
+Planning Time: 2.287 ms
+
+Execution Time: 5126.530 ms
