@@ -1,4 +1,4 @@
-Advanced Database Technology - Course Project
+Advanced Database Systems Design - Course Project
 Team Members:
 
 1. Eman Tarek Mohamed - 24P0356
