@@ -1,3 +1,4 @@
+DROP INDEX IF EXISTS idx_pos;
 ANALYZE played_in;
 
 EXPLAIN ANALYZE
